@@ -1,0 +1,243 @@
+import Foundation
+import MapKit
+import CoreLocation
+import UserNotifications
+
+enum TravelMode: String, CaseIterable, Identifiable {
+    case driving = "Xe máy/Ô tô"
+    case walking = "Đi bộ"
+
+    var id: String { rawValue }
+
+    var mkType: MKDirectionsTransportType {
+        switch self {
+        case .driving: return .automobile
+        case .walking: return .walking
+        }
+    }
+}
+
+final class NavigationManager: NSObject, ObservableObject, CLLocationManagerDelegate {
+    @Published var userLocation: CLLocation?
+    @Published var searchResults: [MKMapItem] = []
+    @Published var activeRoute: MKRoute?
+    @Published var destinationItem: MKMapItem?
+    @Published var isNavigating: Bool = false
+
+    @Published var currentArrow: String = "⬅️"
+    @Published var currentInstruction: String = "Rẽ trái vào Nguyễn Huệ"
+    @Published var distanceToTurnText: String = "150 m"
+    @Published var etaSummaryText: String = "7 phút • 2.4 km"
+    @Published var statusBadgeText: String = "Sẵn sàng"
+    @Published var speedKmh: Int = 0
+    @Published var travelMode: TravelMode = .driving
+
+    private let locationManager = CLLocationManager()
+    private var currentStepIndex = 0
+    private var lastAlertKey = ""
+    private var lastBucket = -1
+    private var lastAlertDate = Date.distantPast
+
+    override init() {
+        super.init()
+        locationManager.delegate = self
+        locationManager.desiredAccuracy = kCLLocationAccuracyBestForNavigation
+        locationManager.distanceFilter = 5
+        locationManager.pausesLocationUpdatesAutomatically = false
+    }
+
+    func requestPermissions() {
+        locationManager.requestAlwaysAuthorization()
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
+        locationManager.startUpdatingLocation()
+    }
+
+    func search(query: String) {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+
+        let req = MKLocalSearch.Request()
+        req.naturalLanguageQuery = trimmed
+        if let loc = userLocation {
+            req.region = MKCoordinateRegion(
+                center: loc.coordinate,
+                latitudinalMeters: 25000,
+                longitudinalMeters: 25000
+            )
+        }
+        MKLocalSearch(request: req).start { [weak self] response, _ in
+            DispatchQueue.main.async {
+                self?.searchResults = Array((response?.mapItems ?? []).prefix(5))
+            }
+        }
+    }
+
+    func startNavigation(to item: MKMapItem) {
+        guard let startCoord = userLocation?.coordinate else { return }
+        destinationItem = item
+        searchResults = []
+
+        let req = MKDirections.Request()
+        req.source = MKMapItem(placemark: MKPlacemark(coordinate: startCoord))
+        req.destination = item
+        req.transportType = travelMode.mkType
+
+        MKDirections(request: req).calculate { [weak self] response, _ in
+            guard let self, let route = response?.routes.first else { return }
+            DispatchQueue.main.async {
+                self.activeRoute = route
+                self.currentStepIndex = 0
+                self.isNavigating = true
+                self.statusBadgeText = "Đang dẫn"
+                self.locationManager.allowsBackgroundLocationUpdates = true
+                self.locationManager.startUpdatingLocation()
+                self.updateStepDisplay(forceAlert: true)
+            }
+        }
+    }
+
+    func stopNavigation() {
+        isNavigating = false
+        activeRoute = nil
+        destinationItem = nil
+        statusBadgeText = "Sẵn sàng"
+        currentArrow = "⬅️"
+        currentInstruction = "Rẽ trái vào Nguyễn Huệ"
+        distanceToTurnText = "150 m"
+        etaSummaryText = "7 phút • 2.4 km"
+        locationManager.allowsBackgroundLocationUpdates = false
+        UNUserNotificationCenter.current().removeAllDeliveredNotifications()
+    }
+
+    func sendTestWatchAlert() {
+        pushWatchNotification(
+            arrow: "➡️",
+            distanceMeters: 120,
+            instruction: "Rẽ phải vào Đường Lê Lợi",
+            eta: "Còn 1.8 km • 5 phút (Test)",
+            force: true
+        )
+    }
+
+    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        guard let loc = locations.last else { return }
+        DispatchQueue.main.async {
+            self.userLocation = loc
+            self.speedKmh = max(0, Int((loc.speed * 3.6).rounded()))
+            if self.isNavigating {
+                self.advanceIfNeeded(from: loc)
+            }
+        }
+    }
+
+    private func advanceIfNeeded(from loc: CLLocation) {
+        guard let route = activeRoute, !route.steps.isEmpty else { return }
+
+        while currentStepIndex < route.steps.count - 1 {
+            let nextStep = route.steps[currentStepIndex + 1]
+            let stepCoord = nextStep.polyline.coordinate
+            let stepLoc = CLLocation(latitude: stepCoord.latitude, longitude: stepCoord.longitude)
+            if loc.distance(from: stepLoc) < 30 {
+                currentStepIndex += 1
+            } else {
+                break
+            }
+        }
+        updateStepDisplay(forceAlert: false, currentLocation: loc)
+    }
+
+    private func updateStepDisplay(forceAlert: Bool, currentLocation: CLLocation? = nil) {
+        guard let route = activeRoute, !route.steps.isEmpty else { return }
+        let targetIdx = min(currentStepIndex + 1, route.steps.count - 1)
+        let step = route.steps[targetIdx]
+
+        let distMeters: Double
+        if let loc = currentLocation ?? userLocation {
+            let coord = step.polyline.coordinate
+            distMeters = loc.distance(from: CLLocation(latitude: coord.latitude, longitude: coord.longitude))
+        } else {
+            distMeters = step.distance
+        }
+
+        let instr = step.instructions.isEmpty ? "Đi thẳng" : step.instructions
+        let arrow = detectArrow(from: instr)
+        let distText = Self.formatDistance(distMeters)
+        let totalMin = max(1, Int((route.expectedTravelTime / 60.0).rounded()))
+        let remText = "\(totalMin) phút • \(Self.formatDistance(route.distance))"
+
+        currentArrow = arrow
+        currentInstruction = instr
+        distanceToTurnText = distText
+        etaSummaryText = "\(remText) • \(speedKmh) km/h"
+
+        pushWatchNotification(
+            arrow: arrow,
+            distanceMeters: distMeters,
+            instruction: instr,
+            eta: remText,
+            force: forceAlert
+        )
+    }
+
+    private func pushWatchNotification(
+        arrow: String,
+        distanceMeters: Double,
+        instruction: String,
+        eta: String,
+        force: Bool
+    ) {
+        let key = "\(arrow)|\(instruction)"
+        let bucket = distanceBucket(distanceMeters)
+        let now = Date()
+
+        let shouldSend = force ||
+            key != lastAlertKey ||
+            (bucket != lastBucket && bucket <= 2) ||
+            now.timeIntervalSince(lastAlertDate) >= 20
+
+        guard shouldSend else { return }
+
+        lastAlertKey = key
+        lastBucket = bucket
+        lastAlertDate = now
+
+        let content = UNMutableNotificationContent()
+        content.title = "\(arrow) \(Self.formatDistance(distanceMeters)) • \(instruction)"
+        content.body = eta
+        content.sound = .default
+
+        let req = UNNotificationRequest(
+            identifier: "freewatchnav.turn.alert",
+            content: content,
+            trigger: nil
+        )
+        UNUserNotificationCenter.current().add(req)
+    }
+
+    private func distanceBucket(_ meters: Double) -> Int {
+        switch meters {
+        case ...35: return 0
+        case ...90: return 1
+        case ...220: return 2
+        case ...500: return 3
+        default: return 4
+        }
+    }
+
+    private func detectArrow(from text: String) -> String {
+        let lower = text.lowercased()
+        if lower.contains("u-turn") || lower.contains("quay đầu") { return "🔄" }
+        if lower.contains("roundabout") || lower.contains("vòng xuyến") { return "🔄" }
+        if lower.contains("left") || lower.contains("trái") { return "⬅️" }
+        if lower.contains("right") || lower.contains("phải") { return "➡️" }
+        if lower.contains("arrive") || lower.contains("destination") || lower.contains("đến") { return "🏁" }
+        return "⬆️"
+    }
+
+    static func formatDistance(_ meters: Double) -> String {
+        if meters >= 1000 {
+            return String(format: "%.1f km", meters / 1000.0)
+        }
+        return "\(Int(meters.rounded())) m"
+    }
+}

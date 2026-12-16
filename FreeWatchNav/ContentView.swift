@@ -1,0 +1,380 @@
+import SwiftUI
+import MapKit
+
+struct ContentView: View {
+    @EnvironmentObject var nav: NavigationManager
+    @State private var selectedTab = 0
+    @State private var searchQuery = ""
+    @State private var isHudEnabled = true
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            Color(red: 0.953, green: 0.961, blue: 0.973)
+                .ignoresSafeArea()
+
+            Group {
+                if selectedTab == 0 {
+                    homeTab
+                } else if selectedTab == 1 {
+                    mapTab
+                } else {
+                    settingsTab
+                }
+            }
+
+            bottomPillBar
+        }
+    }
+
+    private var homeTab: some View {
+        ScrollView {
+            VStack(spacing: 14) {
+                headerView
+                watchPreviewSection
+                searchCard
+                featureRow
+                Spacer(minLength: 90)
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 10)
+        }
+    }
+
+    private var headerView: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("FreeWatchNav")
+                    .font(.system(size: 23, weight: .bold))
+                    .foregroundColor(Color(red: 0.067, green: 0.094, blue: 0.153))
+                Text("Miễn phí 100% • Đồng hồ Mi (Mi Fitness)")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundColor(.blue)
+            }
+            Spacer()
+            HStack(spacing: 8) {
+                Text("G")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundColor(.white)
+                    .frame(width: 24, height: 24)
+                    .background(Color.blue)
+                    .clipShape(Circle())
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Đồng hồ Mi")
+                        .font(.system(size: 12, weight: .bold))
+                    Text(nav.statusBadgeText)
+                        .font(.system(size: 10))
+                        .foregroundColor(.secondary)
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .background(Color.white)
+            .cornerRadius(20)
+            .shadow(color: .black.opacity(0.05), radius: 4, y: 2)
+        }
+    }
+
+    private var watchPreviewSection: some View {
+        ZStack(alignment: .topTrailing) {
+            VStack(spacing: 4) {
+                Text("Mi Watch")
+                    .font(.system(size: 10))
+                    .foregroundColor(.gray)
+                Text(nav.currentArrow)
+                    .font(.system(size: 32))
+                Text(nav.distanceToTurnText)
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundColor(.yellow)
+                Text(nav.currentInstruction)
+                    .font(.system(size: 11))
+                    .foregroundColor(.white)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                Text(nav.etaSummaryText)
+                    .font(.system(size: 10))
+                    .foregroundColor(.gray)
+            }
+            .padding(18)
+            .frame(width: 176, height: 176)
+            .background(Color(red: 0.118, green: 0.161, blue: 0.231))
+            .clipShape(Circle())
+            .overlay(Circle().stroke(Color(red: 0.2, green: 0.255, blue: 0.333), lineWidth: 8))
+            .frame(maxWidth: .infinity)
+
+            VStack(spacing: 4) {
+                Text("HUD")
+                    .font(.system(size: 12, weight: .bold))
+                Toggle("", isOn: $isHudEnabled)
+                    .labelsHidden()
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .background(Color.white)
+            .cornerRadius(16)
+            .shadow(color: .black.opacity(0.06), radius: 4, y: 2)
+        }
+        .padding(.vertical, 6)
+    }
+
+    private var searchCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("🔍")
+                TextField("Bạn muốn đi đâu?", text: $searchQuery)
+                    .submitLabel(.search)
+                    .onSubmit { nav.search(query: searchQuery) }
+                Button("Tìm") {
+                    nav.search(query: searchQuery)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(Color.blue)
+                .foregroundColor(.white)
+                .cornerRadius(12)
+                .font(.system(size: 13, weight: .semibold))
+            }
+            .padding(10)
+            .background(Color(red: 0.937, green: 0.949, blue: 0.965))
+            .cornerRadius(16)
+
+            Picker("Phương tiện", selection: $nav.travelMode) {
+                ForEach(TravelMode.allCases) { mode in
+                    Text(mode.rawValue).tag(mode)
+                }
+            }
+            .pickerStyle(.segmented)
+
+            ForEach(nav.searchResults, id: \.self) { item in
+                Button {
+                    nav.startNavigation(to: item)
+                    selectedTab = 1
+                } label: {
+                    HStack {
+                        Text("📍 \(item.name ?? "Địa điểm")")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundColor(.primary)
+                        Spacer()
+                    }
+                    .padding(10)
+                    .background(Color(red: 0.937, green: 0.949, blue: 0.965))
+                    .cornerRadius(12)
+                }
+            }
+
+            HStack(spacing: 8) {
+                Text("📍")
+                VStack(alignment: .leading) {
+                    Text("Vị trí hiện tại")
+                        .font(.system(size: 13, weight: .bold))
+                    Text(nav.userLocation != nil ? "Đã sẵn sàng GPS" : "Đang tìm tín hiệu GPS...")
+                        .font(.system(size: 12))
+                        .foregroundColor(.secondary)
+                }
+            }
+        }
+        .padding(14)
+        .background(Color.white)
+        .cornerRadius(22)
+        .shadow(color: .black.opacity(0.05), radius: 5, y: 2)
+    }
+
+    private var featureRow: some View {
+        HStack(spacing: 12) {
+            Button {
+                nav.sendTestWatchAlert()
+            } label: {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("⌚")
+                        .frame(width: 36, height: 36)
+                        .background(Color.indigo)
+                        .clipShape(Circle())
+                    Text("Đồng hồ Mi")
+                        .font(.system(size: 12))
+                        .foregroundColor(.secondary)
+                    Text("Test Mi Watch")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundColor(.primary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(14)
+                .background(Color.white)
+                .cornerRadius(20)
+                .shadow(color: .black.opacity(0.05), radius: 4, y: 2)
+            }
+
+            Button {
+                selectedTab = 2
+            } label: {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("⚙️")
+                        .frame(width: 36, height: 36)
+                        .background(Color.green)
+                        .clipShape(Circle())
+                    Text("Kết nối")
+                        .font(.system(size: 12))
+                        .foregroundColor(.secondary)
+                    Text("Mở Mi Fitness")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundColor(.primary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(14)
+                .background(Color.white)
+                .cornerRadius(20)
+                .shadow(color: .black.opacity(0.05), radius: 4, y: 2)
+            }
+        }
+    }
+
+    private var mapTab: some View {
+        ZStack(alignment: .top) {
+            AppleMapView(
+                userLocation: nav.userLocation,
+                route: nav.activeRoute,
+                destination: nav.destinationItem
+            )
+            .ignoresSafeArea()
+
+            if nav.isNavigating && isHudEnabled {
+                HStack(spacing: 12) {
+                    Text(nav.currentArrow)
+                        .font(.system(size: 34))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(nav.distanceToTurnText)
+                            .font(.system(size: 22, weight: .bold))
+                            .foregroundColor(.yellow)
+                        Text(nav.currentInstruction)
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundColor(.white)
+                        Text(nav.etaSummaryText)
+                            .font(.system(size: 12))
+                            .foregroundColor(.gray)
+                    }
+                    Spacer()
+                    Button("Dừng") {
+                        nav.stopNavigation()
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.red, lineWidth: 1))
+                    .foregroundColor(.red)
+                }
+                .padding(14)
+                .background(Color(red: 0.067, green: 0.094, blue: 0.153).opacity(0.95))
+                .cornerRadius(20)
+                .padding(.horizontal, 14)
+                .padding(.top, 12)
+            }
+        }
+    }
+
+    private var settingsTab: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("Cài đặt Đồng hồ Mi (Mi Fitness)")
+                    .font(.system(size: 20, weight: .bold))
+
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Hướng dẫn kết nối trên iPhone")
+                        .font(.system(size: 15, weight: .bold))
+                    Text("1. Mở app Mi Fitness -> Thiết bị -> Thông báo ứng dụng -> bật FreeWatchNav.\n2. Bật quyền Vị trí 'Luôn cho phép' để app dẫn đường khi khóa màn hình.\n3. Bấm nút Test Mi Watch bên dưới để kiểm tra thông báo trên đồng hồ.")
+                        .font(.system(size: 13))
+                        .foregroundColor(.secondary)
+
+                    Button("Mở Cài đặt quyền iPhone") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) {
+                            UIApplication.shared.open(url)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                    .background(Color.blue)
+                    .foregroundColor(.white)
+                    .cornerRadius(14)
+
+                    Button("Gửi chỉ đường thử lên Đồng hồ Mi") {
+                        nav.sendTestWatchAlert()
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.blue, lineWidth: 1))
+                }
+                .padding(16)
+                .background(Color.white)
+                .cornerRadius(20)
+            }
+            .padding(18)
+        }
+    }
+
+    private var bottomPillBar: some View {
+        HStack {
+            tabButton(index: 0, icon: "🏠", title: "Trang chủ")
+            tabButton(index: 1, icon: "🗺️", title: "Bản đồ")
+            tabButton(index: 2, icon: "⚙️", title: "Cài đặt")
+        }
+        .frame(height: 62)
+        .background(Color.white)
+        .cornerRadius(31)
+        .shadow(color: .black.opacity(0.1), radius: 8, y: 4)
+        .padding(.horizontal, 18)
+        .padding(.bottom, 12)
+    }
+
+    private func tabButton(index: Int, icon: String, title: String) -> some View {
+        Button {
+            selectedTab = index
+        } label: {
+            VStack(spacing: 2) {
+                Text(icon).font(.system(size: 18))
+                Text(title)
+                    .font(.system(size: 11, weight: selectedTab == index ? .bold : .regular))
+                    .foregroundColor(selectedTab == index ? .blue : .gray)
+            }
+            .frame(maxWidth: .infinity)
+        }
+    }
+}
+
+struct AppleMapView: UIViewRepresentable {
+    var userLocation: CLLocation?
+    var route: MKRoute?
+    var destination: MKMapItem?
+
+    func makeUIView(context: Context) -> MKMapView {
+        let map = MKMapView()
+        map.showsUserLocation = true
+        map.userTrackingMode = .follow
+        map.delegate = context.coordinator
+        return map
+    }
+
+    func updateUIView(_ map: MKMapView, context: Context) {
+        map.removeOverlays(map.overlays)
+        map.removeAnnotations(map.annotations.filter { !($0 is MKUserLocation) })
+
+        if let route {
+            map.addOverlay(route.polyline)
+        }
+        if let dest = destination {
+            let pin = MKPointAnnotation()
+            pin.coordinate = dest.placemark.coordinate
+            pin.title = dest.name
+            map.addAnnotation(pin)
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    class Coordinator: NSObject, MKMapViewDelegate {
+        func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
+            if let poly = overlay as? MKPolyline {
+                let r = MKPolylineRenderer(polyline: poly)
+                r.strokeColor = .systemBlue
+                r.lineWidth = 6
+                return r
+            }
+            return MKOverlayRenderer(overlay: overlay)
+        }
+    }
+}

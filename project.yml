@@ -1,0 +1,20 @@
+name: FreeWatchNav
+options:
+  bundleIdPrefix: com.freewatchnav
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  FreeWatchNav:
+    type: application
+    platform: iOS
+    sources:
+      - path: FreeWatchNav
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.freewatchnav.ios
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.9"
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: FreeWatchNav/Info.plist
+        TARGETED_DEVICE_FAMILY: "1"
