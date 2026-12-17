@@ -269,7 +269,48 @@ struct ContentView: View {
                 }
                 .padding(14)
                 .background(Color(red: 0.067, green: 0.094, blue: 0.153).opacity(0.95))
-                .cornerRadius(20)
+                .cornerRadius(22)
+                .padding(.horizontal, 14)
+                .padding(.top, 12)
+            } else if !nav.isNavigating {
+                VStack(spacing: 6) {
+                    HStack {
+                        Text("🔍")
+                        TextField("Tìm điểm đến trên bản đồ...", text: $searchQuery)
+                            .submitLabel(.search)
+                            .onSubmit { nav.search(query: searchQuery) }
+                        Button("Đi") {
+                            nav.search(query: searchQuery)
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(Color.blue)
+                        .foregroundColor(.white)
+                        .cornerRadius(12)
+                        .font(.system(size: 13, weight: .semibold))
+                    }
+                    .padding(10)
+                    .background(Color.white)
+                    .cornerRadius(24)
+                    .shadow(color: .black.opacity(0.1), radius: 6, y: 2)
+
+                    ForEach(nav.searchResults, id: \.self) { item in
+                        Button {
+                            nav.startNavigation(to: item)
+                        } label: {
+                            HStack {
+                                Text("📍 \(item.name ?? "Địa điểm")")
+                                    .font(.system(size: 13, weight: .medium))
+                                    .foregroundColor(.primary)
+                                Spacer()
+                            }
+                            .padding(10)
+                            .background(Color.white)
+                            .cornerRadius(14)
+                            .shadow(color: .black.opacity(0.06), radius: 3, y: 1)
+                        }
+                    }
+                }
                 .padding(.horizontal, 14)
                 .padding(.top, 12)
             }
