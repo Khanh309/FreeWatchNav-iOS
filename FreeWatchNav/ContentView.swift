@@ -351,6 +351,13 @@ struct ContentView: View {
                 .padding(16)
                 .background(Color.white)
                 .cornerRadius(20)
+
+                Text("FreeWatchNav v1.0 • Miễn phí 100%\nTác giả: Lê Duy Khánh - voanlaptrinh@gmail.com")
+                    .font(.system(size: 11))
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 8)
             }
             .padding(18)
         }
