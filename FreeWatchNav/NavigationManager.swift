@@ -31,6 +31,7 @@ final class NavigationManager: NSObject, ObservableObject, CLLocationManagerDele
     @Published var statusBadgeText: String = "Sẵn sàng"
     @Published var speedKmh: Int = 0
     @Published var travelMode: TravelMode = .driving
+    @Published var errorMessage: String?
 
     private let locationManager = CLLocationManager()
     private var currentStepIndex = 0
@@ -73,7 +74,10 @@ final class NavigationManager: NSObject, ObservableObject, CLLocationManagerDele
     }
 
     func startNavigation(to item: MKMapItem) {
-        guard let startCoord = userLocation?.coordinate else { return }
+        guard let startCoord = userLocation?.coordinate else {
+            errorMessage = "Chưa lấy được vị trí GPS hiện tại. Hãy bật Vị trí cho app và thử lại."
+            return
+        }
         destinationItem = item
         searchResults = []
 
@@ -82,9 +86,13 @@ final class NavigationManager: NSObject, ObservableObject, CLLocationManagerDele
         req.destination = item
         req.transportType = travelMode.mkType
 
-        MKDirections(request: req).calculate { [weak self] response, _ in
-            guard let self, let route = response?.routes.first else { return }
+        MKDirections(request: req).calculate { [weak self] response, error in
+            guard let self else { return }
             DispatchQueue.main.async {
+                guard let route = response?.routes.first else {
+                    self.errorMessage = error?.localizedDescription ?? "Không tìm được tuyến đường."
+                    return
+                }
                 self.activeRoute = route
                 self.currentStepIndex = 0
                 self.isNavigating = true

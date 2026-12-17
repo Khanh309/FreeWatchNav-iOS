@@ -24,6 +24,14 @@ struct ContentView: View {
 
             bottomPillBar
         }
+        .alert("Thông báo", isPresented: Binding(
+            get: { nav.errorMessage != nil },
+            set: { if !$0 { nav.errorMessage = nil } }
+        )) {
+            Button("OK", role: .cancel) { nav.errorMessage = nil }
+        } message: {
+            Text(nav.errorMessage ?? "")
+        }
     }
 
     private var homeTab: some View {
@@ -350,11 +358,21 @@ struct AppleMapView: UIViewRepresentable {
     }
 
     func updateUIView(_ map: MKMapView, context: Context) {
+        let coord = context.coordinator
+        guard coord.lastRoute !== route || coord.lastDestination !== destination else { return }
+        coord.lastRoute = route
+        coord.lastDestination = destination
+
         map.removeOverlays(map.overlays)
         map.removeAnnotations(map.annotations.filter { !($0 is MKUserLocation) })
 
         if let route {
             map.addOverlay(route.polyline)
+            map.setVisibleMapRect(
+                route.polyline.boundingMapRect,
+                edgePadding: UIEdgeInsets(top: 120, left: 40, bottom: 120, right: 40),
+                animated: true
+            )
         }
         if let dest = destination {
             let pin = MKPointAnnotation()
@@ -367,6 +385,9 @@ struct AppleMapView: UIViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     class Coordinator: NSObject, MKMapViewDelegate {
+        var lastRoute: MKRoute?
+        var lastDestination: MKMapItem?
+
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
             if let poly = overlay as? MKPolyline {
                 let r = MKPolylineRenderer(polyline: poly)
