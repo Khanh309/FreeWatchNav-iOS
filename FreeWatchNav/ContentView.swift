@@ -355,44 +355,111 @@ struct ContentView: View {
     private var settingsTab: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text("Cài đặt Đồng hồ Mi (Mi Fitness)")
-                    .font(.system(size: 20, weight: .bold))
-
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("Hướng dẫn kết nối trên iPhone")
-                        .font(.system(size: 15, weight: .bold))
-                    Text("1. Mở app Mi Fitness -> Thiết bị -> Thông báo ứng dụng -> bật FreeWatchNav.\n2. Bật quyền Vị trí 'Luôn cho phép' để app dẫn đường khi khóa màn hình.\n3. Bấm nút Test Mi Watch bên dưới để kiểm tra thông báo trên đồng hồ.")
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Cài đặt")
+                        .font(.system(size: 24, weight: .bold))
+                    Text("Đồng bộ Xiaomi Smart Band 10 qua Mi Fitness")
                         .font(.system(size: 13))
                         .foregroundColor(.secondary)
-
-                    Button("Mở Cài đặt quyền iPhone") {
-                        if let url = URL(string: UIApplication.openSettingsURLString) {
-                            UIApplication.shared.open(url)
-                        }
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
-                    .background(Color.blue)
-                    .foregroundColor(.white)
-                    .cornerRadius(14)
-
-                    Button("Gửi chỉ đường thử lên Đồng hồ Mi") {
-                        nav.sendTestWatchAlert()
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
-                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.blue, lineWidth: 1))
                 }
-                .padding(16)
+
+                Text("KẾT NỐI ĐỒNG HỒ MI")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundColor(.secondary)
+                    .padding(.top, 4)
+
+                VStack(spacing: 0) {
+                    Button {
+                        openMiFitness()
+                    } label: {
+                        HStack(spacing: 12) {
+                            Text("M")
+                                .font(.system(size: 15, weight: .bold))
+                                .foregroundColor(.white)
+                                .frame(width: 36, height: 36)
+                                .background(Color.blue)
+                                .clipShape(Circle())
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Mở app Mi Fitness")
+                                    .font(.system(size: 15, weight: .bold))
+                                    .foregroundColor(.primary)
+                                Text("Bật Thông báo ứng dụng -> FreeWatchNav")
+                                    .font(.system(size: 12))
+                                    .foregroundColor(.secondary)
+                            }
+                            Spacer()
+                            Text("›")
+                                .font(.system(size: 22))
+                                .foregroundColor(.secondary)
+                        }
+                        .padding(16)
+                    }
+
+                    Divider().padding(.leading, 64)
+
+                    Button {
+                        nav.sendTestWatchAlert()
+                    } label: {
+                        HStack(spacing: 12) {
+                            Text("⌚")
+                                .frame(width: 36, height: 36)
+                                .background(Color.indigo)
+                                .clipShape(Circle())
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Gửi chỉ đường thử lên Band 10")
+                                    .font(.system(size: 15, weight: .bold))
+                                    .foregroundColor(.primary)
+                                Text("Kiểm tra rung và mũi tên trên cổ tay")
+                                    .font(.system(size: 12))
+                                    .foregroundColor(.secondary)
+                            }
+                            Spacer()
+                            Text("›")
+                                .font(.system(size: 22))
+                                .foregroundColor(.secondary)
+                        }
+                        .padding(16)
+                    }
+                }
                 .background(Color.white)
                 .cornerRadius(20)
 
-                Text("FreeWatchNav v1.0 • Miễn phí 100%\nTác giả: Lê Duy Khánh - voanlaptrinh@gmail.com")
+                Text("QUYỀN HỆ THỐNG")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundColor(.secondary)
+                    .padding(.top, 4)
+
+                Button {
+                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                        UIApplication.shared.open(url)
+                    }
+                } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Quyền Vị trí & Thông báo iPhone")
+                                .font(.system(size: 15, weight: .bold))
+                                .foregroundColor(.primary)
+                            Text("Chọn Vị trí 'Luôn cho phép' để dẫn đường nền")
+                                .font(.system(size: 12))
+                                .foregroundColor(.secondary)
+                        }
+                        Spacer()
+                        Text(nav.isMiFitnessReady ? "Đã bật" : "Cài đặt")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundColor(nav.isMiFitnessReady ? .green : .blue)
+                    }
+                    .padding(16)
+                    .background(Color.white)
+                    .cornerRadius(20)
+                }
+
+                Text("FreeWatchNav v1.0 • Miễn phí 100%\nApple MapKit • Dành riêng cho Đồng hồ Mi\nTác giả: Lê Duy Khánh - voanlaptrinh@gmail.com")
                     .font(.system(size: 11))
                     .foregroundColor(.secondary)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
                     .padding(.top, 8)
+                    .padding(.bottom, 80)
             }
             .padding(18)
         }
