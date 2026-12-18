@@ -39,6 +39,17 @@ struct ContentView: View {
             VStack(spacing: 14) {
                 headerView
                 watchPreviewSection
+                Button {
+                    openMiFitness()
+                } label: {
+                    Text("Kết nối lại với Mi Fitness")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                        .background(Color.blue)
+                        .cornerRadius(16)
+                }
                 searchCard
                 featureRow
                 Spacer(minLength: 90)
@@ -215,7 +226,7 @@ struct ContentView: View {
             }
 
             Button {
-                selectedTab = 2
+                openMiFitness()
             } label: {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("⚙️")
@@ -397,6 +408,16 @@ struct ContentView: View {
         .shadow(color: .black.opacity(0.1), radius: 8, y: 4)
         .padding(.horizontal, 18)
         .padding(.bottom, 12)
+    }
+
+    private func openMiFitness() {
+        if let url = URL(string: "miwear://"), UIApplication.shared.canOpenURL(url) {
+            UIApplication.shared.open(url)
+        } else if let url2 = URL(string: "xiaomiwear://"), UIApplication.shared.canOpenURL(url2) {
+            UIApplication.shared.open(url2)
+        } else if let store = URL(string: "https://apps.apple.com/app/id1493500777") {
+            UIApplication.shared.open(store)
+        }
     }
 
     private func tabButton(index: Int, icon: String, title: String) -> some View {
