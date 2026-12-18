@@ -39,16 +39,18 @@ struct ContentView: View {
             VStack(spacing: 14) {
                 headerView
                 watchPreviewSection
-                Button {
-                    openMiFitness()
-                } label: {
-                    Text("Kết nối lại với Mi Fitness")
-                        .font(.system(size: 14, weight: .bold))
-                        .foregroundColor(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                        .background(Color.blue)
-                        .cornerRadius(16)
+                if !nav.isMiFitnessReady {
+                    Button {
+                        openMiFitness()
+                    } label: {
+                        Text("Kết nối lại với Mi Fitness")
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundColor(.white)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 12)
+                            .background(Color.blue)
+                            .cornerRadius(16)
+                    }
                 }
                 searchCard
                 featureRow

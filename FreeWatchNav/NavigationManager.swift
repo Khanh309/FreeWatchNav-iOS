@@ -3,6 +3,7 @@ import MapKit
 import CoreLocation
 import UserNotifications
 import AVFoundation
+import UIKit
 
 enum TravelMode: String, CaseIterable, Identifiable {
     case driving = "Xe máy/Ô tô"
@@ -33,6 +34,7 @@ final class NavigationManager: NSObject, ObservableObject, CLLocationManagerDele
     @Published var speedKmh: Int = 0
     @Published var travelMode: TravelMode = .driving
     @Published var isVoiceGuidanceEnabled: Bool = true
+    @Published var isMiFitnessReady: Bool = false
     @Published var errorMessage: String?
 
     private let locationManager = CLLocationManager()
@@ -53,8 +55,26 @@ final class NavigationManager: NSObject, ObservableObject, CLLocationManagerDele
 
     func requestPermissions() {
         locationManager.requestAlwaysAuthorization()
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { [weak self] _, _ in
+            self?.refreshMiFitnessStatus()
+        }
         locationManager.startUpdatingLocation()
+        refreshMiFitnessStatus()
+    }
+
+    func refreshMiFitnessStatus() {
+        UNUserNotificationCenter.current().getNotificationSettings { [weak self] settings in
+            DispatchQueue.main.async {
+                let notifOk = settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
+                let hasMiFitness = (URL(string: "miwear://").map { UIApplication.shared.canOpenURL($0) } ?? false) ||
+                    (URL(string: "xiaomiwear://").map { UIApplication.shared.canOpenURL($0) } ?? false)
+                let ready = notifOk && hasMiFitness
+                self?.isMiFitnessReady = ready
+                if !(self?.isNavigating ?? false) {
+                    self?.statusBadgeText = ready ? "Đã kết nối" : "Kết nối Mi Fitness"
+                }
+            }
+        }
     }
 
     func search(query: String) {
