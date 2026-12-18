@@ -6,14 +6,15 @@ import AVFoundation
 import UIKit
 
 enum TravelMode: String, CaseIterable, Identifiable {
-    case driving = "Xe máy/Ô tô"
+    case motorbike = "Xe máy"
+    case car = "Ô tô"
     case walking = "Đi bộ"
 
     var id: String { rawValue }
 
     var mkType: MKDirectionsTransportType {
         switch self {
-        case .driving: return .automobile
+        case .motorbike, .car: return .automobile
         case .walking: return .walking
         }
     }
@@ -32,7 +33,7 @@ final class NavigationManager: NSObject, ObservableObject, CLLocationManagerDele
     @Published var etaSummaryText: String = "7 phút • 2.4 km"
     @Published var statusBadgeText: String = "Sẵn sàng"
     @Published var speedKmh: Int = 0
-    @Published var travelMode: TravelMode = .driving
+    @Published var travelMode: TravelMode = .motorbike
     @Published var isVoiceGuidanceEnabled: Bool = true
     @Published var isMiFitnessReady: Bool = false
     @Published var errorMessage: String?
@@ -109,6 +110,9 @@ final class NavigationManager: NSObject, ObservableObject, CLLocationManagerDele
         req.source = MKMapItem(placemark: MKPlacemark(coordinate: startCoord))
         req.destination = item
         req.transportType = travelMode.mkType
+        if travelMode == .motorbike {
+            req.highwayPreference = .avoid
+        }
 
         MKDirections(request: req).calculate { [weak self] response, error in
             guard let self else { return }
