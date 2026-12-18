@@ -102,21 +102,23 @@ struct ContentView: View {
                             .clipShape(Capsule())
                             .overlay(Capsule().stroke(Color(red: 0.18, green: 0.2, blue: 0.24), lineWidth: 5))
 
-                        VStack(spacing: 2) {
-                            Text("\(nav.currentArrow) \(nav.distanceToTurnText)")
-                                .font(.system(size: 13, weight: .bold))
-                                .foregroundColor(.yellow)
-                            Text(nav.currentInstruction)
-                                .font(.system(size: 10))
-                                .foregroundColor(.white)
-                                .lineLimit(1)
+                        if nav.isNavigating {
+                            VStack(spacing: 2) {
+                                Text("\(nav.currentArrow) \(nav.distanceToTurnText)")
+                                    .font(.system(size: 13, weight: .bold))
+                                    .foregroundColor(.yellow)
+                                Text(nav.currentInstruction)
+                                    .font(.system(size: 10))
+                                    .foregroundColor(.white)
+                                    .lineLimit(1)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 8)
+                            .padding(.horizontal, 6)
+                            .background(Color.black.opacity(0.75))
+                            .clipShape(Capsule())
+                            .padding(6)
                         }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
-                        .padding(.horizontal, 6)
-                        .background(Color.black.opacity(0.75))
-                        .clipShape(Capsule())
-                        .padding(6)
                     }
                     .frame(width: 126, height: 254)
 
