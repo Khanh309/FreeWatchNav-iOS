@@ -2,6 +2,7 @@ import Foundation
 import MapKit
 import CoreLocation
 import UserNotifications
+import AVFoundation
 
 enum TravelMode: String, CaseIterable, Identifiable {
     case driving = "Xe máy/Ô tô"
@@ -31,11 +32,14 @@ final class NavigationManager: NSObject, ObservableObject, CLLocationManagerDele
     @Published var statusBadgeText: String = "Sẵn sàng"
     @Published var speedKmh: Int = 0
     @Published var travelMode: TravelMode = .driving
+    @Published var isVoiceGuidanceEnabled: Bool = true
     @Published var errorMessage: String?
 
     private let locationManager = CLLocationManager()
+    private let synthesizer = AVSpeechSynthesizer()
     private var currentStepIndex = 0
     private var lastAlertKey = ""
+    private var lastSpokenKey = ""
     private var lastBucket = -1
     private var lastAlertDate = Date.distantPast
 
@@ -113,8 +117,32 @@ final class NavigationManager: NSObject, ObservableObject, CLLocationManagerDele
         currentInstruction = "Rẽ trái vào Nguyễn Huệ"
         distanceToTurnText = "150 m"
         etaSummaryText = "7 phút • 2.4 km"
+        lastSpokenKey = ""
+        synthesizer.stopSpeaking(at: .immediate)
         locationManager.allowsBackgroundLocationUpdates = false
         UNUserNotificationCenter.current().removeAllDeliveredNotifications()
+    }
+
+    func handleIncomingURL(_ url: URL) {
+        let raw = url.absoluteString
+        let patterns = [
+            #"geo:(-?\d+\.\d+),(-?\d+\.\d+)"#,
+            #"@(-?\d+\.\d+),(-?\d+\.\d+)"#,
+            #"[?&](?:q|ll|destination)=(-?\d+\.\d+),(-?\d+\.\d+)"#
+        ]
+        for pattern in patterns {
+            if let regex = try? NSRegularExpression(pattern: pattern),
+               let match = regex.firstMatch(in: raw, range: NSRange(raw.startIndex..., in: raw)),
+               let r1 = Range(match.range(at: 1), in: raw),
+               let r2 = Range(match.range(at: 2), in: raw),
+               let lat = Double(raw[r1]),
+               let lon = Double(raw[r2]) {
+                let item = MKMapItem(placemark: MKPlacemark(coordinate: CLLocationCoordinate2D(latitude: lat, longitude: lon)))
+                item.name = "Điểm đến từ liên kết"
+                startNavigation(to: item)
+                return
+            }
+        }
     }
 
     func sendTestWatchAlert() {
@@ -185,6 +213,37 @@ final class NavigationManager: NSObject, ObservableObject, CLLocationManagerDele
             eta: remText,
             force: forceAlert
         )
+        speakTurnIfNeeded(instruction: instr, distanceMeters: distMeters)
+    }
+
+    private func speakTurnIfNeeded(instruction: String, distanceMeters: Double) {
+        guard isVoiceGuidanceEnabled else { return }
+        let bucket: String
+        if distanceMeters <= 35 {
+            bucket = "now"
+        } else if distanceMeters <= 120 {
+            bucket = "near"
+        } else {
+            bucket = "far"
+        }
+        let key = "\(instruction)|\(bucket)"
+        guard key != lastSpokenKey else { return }
+        lastSpokenKey = key
+
+        let phrase: String
+        switch bucket {
+        case "now":
+            phrase = instruction
+        case "near":
+            phrase = "Sau \(Int(distanceMeters.rounded())) mét, \(instruction)"
+        default:
+            phrase = "Đi tiếp \(Self.formatDistance(distanceMeters)), rồi \(instruction)"
+        }
+
+        let utterance = AVSpeechUtterance(string: phrase)
+        utterance.voice = AVSpeechSynthesisVoice(language: "vi-VN") ?? AVSpeechSynthesisVoice(language: "en-US")
+        utterance.rate = AVSpeechUtteranceDefaultSpeechRate
+        synthesizer.speak(utterance)
     }
 
     private func pushWatchNotification(

@@ -11,6 +11,9 @@ struct FreeWatchNavApp: App {
                 .onAppear {
                     navManager.requestPermissions()
                 }
+                .onOpenURL { url in
+                    navManager.handleIncomingURL(url)
+                }
         }
     }
 }

@@ -84,29 +84,32 @@ struct ContentView: View {
 
     private var watchPreviewSection: some View {
         ZStack(alignment: .topTrailing) {
-            VStack(spacing: 4) {
-                Text("Mi Watch")
-                    .font(.system(size: 10))
-                    .foregroundColor(.gray)
-                Text(nav.currentArrow)
-                    .font(.system(size: 32))
-                Text(nav.distanceToTurnText)
-                    .font(.system(size: 18, weight: .bold))
-                    .foregroundColor(.yellow)
-                Text(nav.currentInstruction)
-                    .font(.system(size: 11))
-                    .foregroundColor(.white)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                Text(nav.etaSummaryText)
-                    .font(.system(size: 10))
-                    .foregroundColor(.gray)
+            ZStack(alignment: .bottom) {
+                Image("MiWatchNav")
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 176, height: 176)
+                    .clipShape(RoundedRectangle(cornerRadius: 28))
+
+                if nav.isNavigating {
+                    VStack(spacing: 2) {
+                        Text("\(nav.currentArrow) \(nav.distanceToTurnText)")
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundColor(.yellow)
+                        Text(nav.currentInstruction)
+                            .font(.system(size: 11))
+                            .foregroundColor(.white)
+                            .lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+                    .padding(.horizontal, 8)
+                    .background(Color(red: 0.06, green: 0.09, blue: 0.16).opacity(0.88))
+                    .cornerRadius(16)
+                    .padding(6)
+                }
             }
-            .padding(18)
             .frame(width: 176, height: 176)
-            .background(Color(red: 0.118, green: 0.161, blue: 0.231))
-            .clipShape(Circle())
-            .overlay(Circle().stroke(Color(red: 0.2, green: 0.255, blue: 0.333), lineWidth: 8))
             .frame(maxWidth: .infinity)
 
             VStack(spacing: 4) {
@@ -121,7 +124,7 @@ struct ContentView: View {
             .cornerRadius(16)
             .shadow(color: .black.opacity(0.06), radius: 4, y: 2)
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, 4)
     }
 
     private var searchCard: some View {
@@ -187,7 +190,8 @@ struct ContentView: View {
     }
 
     private var featureRow: some View {
-        HStack(spacing: 12) {
+        VStack(spacing: 10) {
+            HStack(spacing: 12) {
             Button {
                 nav.sendTestWatchAlert()
             } label: {
@@ -231,6 +235,24 @@ struct ContentView: View {
                 .cornerRadius(20)
                 .shadow(color: .black.opacity(0.05), radius: 4, y: 2)
             }
+        }
+
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Giọng nói")
+                    .font(.system(size: 11))
+                    .foregroundColor(.secondary)
+                Text("Đọc chỉ đường tiếng Việt")
+                    .font(.system(size: 14, weight: .bold))
+            }
+            Spacer()
+            Toggle("", isOn: $nav.isVoiceGuidanceEnabled)
+                .labelsHidden()
+        }
+        .padding(14)
+        .background(Color.white)
+        .cornerRadius(18)
+        .shadow(color: .black.opacity(0.04), radius: 4, y: 2)
         }
     }
 
