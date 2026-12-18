@@ -1,11 +1,14 @@
 import SwiftUI
 import MapKit
+import UniformTypeIdentifiers
 
 struct ContentView: View {
     @EnvironmentObject var nav: NavigationManager
     @State private var selectedTab = 0
     @State private var searchQuery = ""
     @State private var isHudEnabled = true
+    @State private var showMiConnectSheet = false
+    @State private var showFolderPicker = false
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -24,6 +27,22 @@ struct ContentView: View {
 
             bottomPillBar
         }
+        .sheet(isPresented: $showMiConnectSheet) {
+            MiFitnessConnectGuideSheet(
+                onSelectFolder: {
+                    showMiConnectSheet = false
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                        showFolderPicker = true
+                    }
+                },
+                onOpenMiFitnessApp: { openMiFitness() }
+            )
+        }
+        .sheet(isPresented: $showFolderPicker) {
+            FolderPickerView { url in
+                nav.handleMiFitnessFolderURL(url)
+            }
+        }
         .alert("Thông báo", isPresented: Binding(
             get: { nav.errorMessage != nil },
             set: { if !$0 { nav.errorMessage = nil } }
@@ -41,7 +60,7 @@ struct ContentView: View {
                 watchPreviewSection
                 if !nav.isMiFitnessReady {
                     Button {
-                        openMiFitness()
+                        showMiConnectSheet = true
                     } label: {
                         Text("Kết nối lại với Mi Fitness")
                             .font(.system(size: 14, weight: .bold))
@@ -370,7 +389,7 @@ struct ContentView: View {
 
                 VStack(spacing: 0) {
                     Button {
-                        openMiFitness()
+                        showMiConnectSheet = true
                     } label: {
                         HStack(spacing: 12) {
                             Text("M")
@@ -380,10 +399,10 @@ struct ContentView: View {
                                 .background(Color.blue)
                                 .clipShape(Circle())
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("Mở app Mi Fitness")
+                                Text("Chọn thư mục Mi Fitness")
                                     .font(.system(size: 15, weight: .bold))
                                     .foregroundColor(.primary)
-                                Text("Bật Thông báo ứng dụng -> FreeWatchNav")
+                                Text(nav.miFitnessFolderSummary.isEmpty ? "Duyệt -> Trên iPhone -> Mi Fitness -> Mở" : nav.miFitnessFolderSummary)
                                     .font(.system(size: 12))
                                     .foregroundColor(.secondary)
                             }
@@ -556,6 +575,117 @@ struct AppleMapView: UIViewRepresentable {
                 return r
             }
             return MKOverlayRenderer(overlay: overlay)
+        }
+    }
+}
+
+struct MiFitnessConnectGuideSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var step = 0
+    let onSelectFolder: () -> Void
+    let onOpenMiFitnessApp: () -> Void
+
+    private let steps: [(title: String, desc: String)] = [
+        ("Ghép đồng hồ trong Mi Fitness", "Đồng hồ phải đang kết nối với app Mi Fitness trên iPhone này."),
+        ("Bấm Duyệt, rồi bấm Trên iPhone", "Màn này hiện ra sau khi bấm Chọn thư mục Mi Fitness ở trang cuối."),
+        ("Bấm thư mục Mi Fitness", "Kéo xuống nếu chưa thấy. Chưa bấm Mở ở bước này."),
+        ("Bấm Mở ở góc trên", "Để đồng hồ ở gần iPhone, FreeWatchNav sẽ đọc thông tin từ thư mục Mi Fitness.")
+    ]
+
+    var body: some View {
+        VStack(spacing: 18) {
+            HStack {
+                Spacer()
+                Text("Hướng dẫn kết nối")
+                    .font(.system(size: 18, weight: .bold))
+                Spacer()
+                Button("✕") { dismiss() }
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundColor(.primary)
+            }
+            .padding(.top, 16)
+
+            Spacer()
+
+            VStack(spacing: 12) {
+                Text("Bước \(step + 1) / 4")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundColor(.blue)
+                Text(steps[step].title)
+                    .font(.system(size: 20, weight: .bold))
+                    .multilineTextAlignment(.center)
+                Text(steps[step].desc)
+                    .font(.system(size: 14))
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
+                if step == 0 {
+                    Button("Mở app Mi Fitness") { onOpenMiFitnessApp() }
+                        .font(.system(size: 14, weight: .semibold))
+                }
+            }
+            .padding(24)
+            .frame(maxWidth: .infinity)
+            .background(Color(red: 0.953, green: 0.961, blue: 0.973))
+            .cornerRadius(22)
+
+            Spacer()
+
+            HStack(spacing: 6) {
+                ForEach(0..<4, id: \.self) { idx in
+                    Capsule()
+                        .fill(idx == step ? Color.blue : Color.gray.opacity(0.3))
+                        .frame(width: idx == step ? 18 : 6, height: 6)
+                }
+            }
+
+            if step < 3 {
+                Button("Tiếp tục") {
+                    withAnimation { step += 1 }
+                }
+                .font(.system(size: 16, weight: .bold))
+                .foregroundColor(.white)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 14)
+                .background(Color.blue)
+                .cornerRadius(24)
+            } else {
+                Button("Chọn thư mục Mi Fitness") {
+                    onSelectFolder()
+                }
+                .font(.system(size: 16, weight: .bold))
+                .foregroundColor(.white)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 14)
+                .background(Color.blue)
+                .cornerRadius(24)
+            }
+        }
+        .padding(20)
+    }
+}
+
+struct FolderPickerView: UIViewControllerRepresentable {
+    let onPick: (URL) -> Void
+
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder])
+        picker.allowsMultipleSelection = false
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ uiViewController: UIDocumentPickerViewController, context: Context) {}
+
+    func makeCoordinator() -> Coordinator { Coordinator(onPick: onPick) }
+
+    class Coordinator: NSObject, UIDocumentPickerDelegate {
+        let onPick: (URL) -> Void
+        init(onPick: @escaping (URL) -> Void) { self.onPick = onPick }
+
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+            if let url = urls.first {
+                onPick(url)
+            }
         }
     }
 }

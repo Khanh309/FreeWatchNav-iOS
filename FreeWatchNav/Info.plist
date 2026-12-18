@@ -26,6 +26,8 @@
     <string>FreeWatchNav cần vị trí GPS để tìm đường và dẫn đường.</string>
     <key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
     <string>FreeWatchNav cần vị trí nền để tiếp tục gửi chỉ đường lên đồng hồ Mi khi tắt màn hình.</string>
+    <key>NSBluetoothAlwaysUsageDescription</key>
+    <string>FreeWatchNav cần Bluetooth để tìm và kết nối với Xiaomi Smart Band 10 ở gần.</string>
     <key>UIBackgroundModes</key>
     <array>
         <string>location</string>

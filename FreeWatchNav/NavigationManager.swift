@@ -1,6 +1,7 @@
 import Foundation
 import MapKit
 import CoreLocation
+import CoreBluetooth
 import UserNotifications
 import AVFoundation
 import UIKit
@@ -20,7 +21,7 @@ enum TravelMode: String, CaseIterable, Identifiable {
     }
 }
 
-final class NavigationManager: NSObject, ObservableObject, CLLocationManagerDelegate {
+final class NavigationManager: NSObject, ObservableObject, CLLocationManagerDelegate, CBCentralManagerDelegate {
     @Published var userLocation: CLLocation?
     @Published var searchResults: [MKMapItem] = []
     @Published var activeRoute: MKRoute?
@@ -31,14 +32,17 @@ final class NavigationManager: NSObject, ObservableObject, CLLocationManagerDele
     @Published var currentInstruction: String = "Rẽ trái vào Nguyễn Huệ"
     @Published var distanceToTurnText: String = "150 m"
     @Published var etaSummaryText: String = "7 phút • 2.4 km"
-    @Published var statusBadgeText: String = "Sẵn sàng"
+    @Published var statusBadgeText: String = "Kết nối Mi Fitness"
     @Published var speedKmh: Int = 0
     @Published var travelMode: TravelMode = .motorbike
     @Published var isVoiceGuidanceEnabled: Bool = true
     @Published var isMiFitnessReady: Bool = false
+    @Published var miFitnessFolderSummary: String = ""
+    @Published var nearbyWatchName: String = ""
     @Published var errorMessage: String?
 
     private let locationManager = CLLocationManager()
+    private var centralManager: CBCentralManager?
     private let synthesizer = AVSpeechSynthesizer()
     private var currentStepIndex = 0
     private var lastAlertKey = ""
@@ -129,6 +133,55 @@ final class NavigationManager: NSObject, ObservableObject, CLLocationManagerDele
                 self.locationManager.startUpdatingLocation()
                 self.updateStepDisplay(forceAlert: true)
             }
+        }
+    }
+
+    func handleMiFitnessFolderURL(_ url: URL) {
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer {
+            if accessed { url.stopAccessingSecurityScopedResource() }
+        }
+
+        if let bookmark = try? url.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil) {
+            UserDefaults.standard.set(bookmark, forKey: "mi_fitness_folder_bookmark")
+        }
+
+        let fm = FileManager.default
+        let subitems = (try? fm.contentsOfDirectory(atPath: url.path)) ?? []
+        let hasMiStructure = subitems.contains("DataBase") || subitems.contains("_userProfile") || subitems.contains("Market_Logs")
+
+        if hasMiStructure {
+            miFitnessFolderSummary = "Đã chọn thư mục Mi Fitness (\(subitems.count) mục)"
+            isMiFitnessReady = true
+            statusBadgeText = "Đã kết nối"
+            startBleWatchScan()
+        } else {
+            errorMessage = "Thư mục vừa chọn không phải thư mục Mi Fitness (không thấy DataBase / _userProfile)."
+        }
+    }
+
+    func startBleWatchScan() {
+        if centralManager == nil {
+            centralManager = CBCentralManager(delegate: self, queue: nil)
+        } else if centralManager?.state == .poweredOn {
+            centralManager?.scanForPeripherals(withServices: nil, options: nil)
+        }
+    }
+
+    func centralManagerDidUpdateState(_ central: CBCentralManager) {
+        if central.state == .poweredOn {
+            central.scanForPeripherals(withServices: nil, options: nil)
+        }
+    }
+
+    func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral, advertisementData: [String : Any], rssi RSSI: NSNumber) {
+        let name = peripheral.name ?? (advertisementData[CBAdvertisementDataLocalNameKey] as? String) ?? ""
+        if name.localizedCaseInsensitiveContains("Band") || name.localizedCaseInsensitiveContains("Xiaomi") || name.localizedCaseInsensitiveContains("Redmi") {
+            DispatchQueue.main.async {
+                self.nearbyWatchName = name
+                self.statusBadgeText = name
+            }
+            central.stopScan()
         }
     }
 
